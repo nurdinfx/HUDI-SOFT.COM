@@ -10,6 +10,10 @@ app.use((req, res, next) => {
     const origin = req.headers.origin;
     const allowedOrigins = [
         'https://hudi-soft-hms.vercel.app',
+        'https://hms.hudisoft.online',
+        'https://www.hms.hudisoft.online',
+        'https://hudi-soft.com',
+        'https://www.hudi-soft.com',
         'http://localhost:3000',
         'http://localhost:3001',
         'https://hudi-soft-hms.onrender.com',
@@ -21,10 +25,12 @@ app.use((req, res, next) => {
         allowedOrigins.push(process.env.FRONTEND_URL.replace(/\/$/, ''));
     }
 
-    // Check if origin is allowed or is a Vercel subdomain
+    // Check if origin is allowed or is a Vercel/Hudisoft subdomain
     const isAllowed = origin && (
         allowedOrigins.includes(origin.replace(/\/$/, '')) || 
         origin.endsWith('.vercel.app') || 
+        origin.endsWith('.hudisoft.online') ||
+        origin.endsWith('.hudi-soft.com') ||
         origin.includes('localhost')
     );
 
@@ -143,7 +149,7 @@ app.use((err, req, res, next) => {
     
     // Ensure CORS headers are sent even on error
     const origin = req.headers.origin;
-    if (origin && (origin.includes('vercel.app') || origin.includes('localhost'))) {
+    if (origin && (origin.includes('vercel.app') || origin.includes('hudisoft.online') || origin.includes('hudi-soft.com') || origin.includes('localhost'))) {
         res.setHeader('Access-Control-Allow-Origin', origin);
         res.setHeader('Access-Control-Allow-Credentials', 'true');
     }
