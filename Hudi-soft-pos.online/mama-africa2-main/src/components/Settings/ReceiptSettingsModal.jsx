@@ -13,6 +13,10 @@ const ReceiptSettingsModal = ({ isOpen, onClose, onSaveSuccess }) => {
     sahal: '',
     edahab: '',
     myCash: '',
+    zaadLabel: 'Zaad',
+    sahalLabel: 'Sahal',
+    edahabLabel: 'E-dahab',
+    myCashLabel: 'MyCash',
     receiptHeader: '',
     receiptFooter: ''
   });
@@ -36,6 +40,10 @@ const ReceiptSettingsModal = ({ isOpen, onClose, onSaveSuccess }) => {
           sahal: data.sahal || '',
           edahab: data.edahab || '',
           myCash: data.myCash || '',
+          zaadLabel: data.zaadLabel || 'Zaad',
+          sahalLabel: data.sahalLabel || 'Sahal',
+          edahabLabel: data.edahabLabel || 'E-dahab',
+          myCashLabel: data.myCashLabel || 'MyCash',
           receiptHeader: data.receiptHeader || '',
           receiptFooter: data.receiptFooter || ''
         });
@@ -169,7 +177,14 @@ const ReceiptSettingsModal = ({ isOpen, onClose, onSaveSuccess }) => {
             <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider">Mobile Payment Accounts</h3>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-gray-600">📱 Zaad</label>
+                <label className="text-xs font-semibold text-gray-600">📱 Zaad — Account Name</label>
+                <input
+                  type="text"
+                  value={settings.zaadLabel}
+                  onChange={(e) => handleInputChange('zaadLabel', e.target.value)}
+                  className="w-full border border-green-200 rounded-lg px-3 py-1.5 text-sm focus:border-green-500 outline-none font-semibold"
+                  placeholder="e.g. Zaad / Telesom"
+                />
                 <input
                   type="text"
                   value={settings.zaad}
@@ -179,7 +194,14 @@ const ReceiptSettingsModal = ({ isOpen, onClose, onSaveSuccess }) => {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-gray-600">📱 Sahal</label>
+                <label className="text-xs font-semibold text-gray-600">📱 Sahal — Account Name</label>
+                <input
+                  type="text"
+                  value={settings.sahalLabel}
+                  onChange={(e) => handleInputChange('sahalLabel', e.target.value)}
+                  className="w-full border border-blue-200 rounded-lg px-3 py-1.5 text-sm focus:border-blue-500 outline-none font-semibold"
+                  placeholder="e.g. Sahal / Hormuud"
+                />
                 <input
                   type="text"
                   value={settings.sahal}
@@ -189,7 +211,14 @@ const ReceiptSettingsModal = ({ isOpen, onClose, onSaveSuccess }) => {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-gray-600">📱 E-dahab</label>
+                <label className="text-xs font-semibold text-gray-600">📱 E-dahab — Account Name</label>
+                <input
+                  type="text"
+                  value={settings.edahabLabel}
+                  onChange={(e) => handleInputChange('edahabLabel', e.target.value)}
+                  className="w-full border border-yellow-200 rounded-lg px-3 py-1.5 text-sm focus:border-yellow-500 outline-none font-semibold"
+                  placeholder="e.g. E-dahab / Somtel"
+                />
                 <input
                   type="text"
                   value={settings.edahab}
@@ -199,7 +228,14 @@ const ReceiptSettingsModal = ({ isOpen, onClose, onSaveSuccess }) => {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-gray-600">📱 MyCash</label>
+                <label className="text-xs font-semibold text-gray-600">📱 MyCash — Account Name</label>
+                <input
+                  type="text"
+                  value={settings.myCashLabel}
+                  onChange={(e) => handleInputChange('myCashLabel', e.target.value)}
+                  className="w-full border border-indigo-200 rounded-lg px-3 py-1.5 text-sm focus:border-indigo-500 outline-none font-semibold"
+                  placeholder="e.g. MyCash / Golis"
+                />
                 <input
                   type="text"
                   value={settings.myCash}

@@ -270,13 +270,17 @@ const Sales = () => {
     const sahal = currentSettings?.sahal || '';
     const edahab = currentSettings?.edahab || '';
     const myCash = currentSettings?.myCash || '';
+    const zaadLabel = currentSettings?.zaadLabel || 'ZAAD';
+    const sahalLabel = currentSettings?.sahalLabel || 'SAHAL';
+    const edahabLabel = currentSettings?.edahabLabel || 'E-DAHAB';
+    const myCashLabel = currentSettings?.myCashLabel || 'MyCash';
     const receiptFooter = currentSettings?.receiptFooter || 'Thank you for your purchase!';
 
     const paymentLines = [
-      zaad ? `ZAAD: ${zaad}` : '',
-      sahal ? `SAHAL: ${sahal}` : '',
-      edahab ? `E-DAHAB: ${edahab}` : '',
-      myCash ? `MyCash: ${myCash}` : ''
+      zaad ? `${zaadLabel}: ${zaad}` : '',
+      sahal ? `${sahalLabel}: ${sahal}` : '',
+      edahab ? `${edahabLabel}: ${edahab}` : '',
+      myCash ? `${myCashLabel}: ${myCash}` : ''
     ].filter(Boolean);
     const paymentRow1 = paymentLines.slice(0, 2).join(' - ');
     const paymentRow2 = paymentLines.slice(2).join(' - ');

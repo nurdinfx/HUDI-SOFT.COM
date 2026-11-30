@@ -25,6 +25,10 @@ const Settings = () => {
     sahal: '',
     edahab: '',
     myCash: '',
+    zaadLabel: 'Zaad',
+    sahalLabel: 'Sahal',
+    edahabLabel: 'E-dahab',
+    myCashLabel: 'MyCash',
     logoUrl: '',
     businessHours: {
       monday: { open: '09:00', close: '22:00', closed: false },
@@ -218,6 +222,10 @@ const Settings = () => {
         sahal: '',
         edahab: '',
         myCash: '',
+        zaadLabel: 'Zaad',
+        sahalLabel: 'Sahal',
+        edahabLabel: 'E-dahab',
+        myCashLabel: 'MyCash',
 
         // Business Hours
         businessHours: {
@@ -553,10 +561,18 @@ const POSSettings = ({ settings, onChange }) => {
           </div>
           
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Zaad */}
             <div className="space-y-1.5">
               <label className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider ml-1">
                 <span className="w-2 h-2 rounded-full bg-green-500"></span> Zaad Service
               </label>
+              <input
+                type="text"
+                value={settings.zaadLabel || ''}
+                onChange={(e) => onChange('zaadLabel', e.target.value)}
+                className="w-full border border-green-200 rounded-xl px-4 py-2 bg-white focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none transition-all font-semibold text-slate-700 text-sm"
+                placeholder="Account name e.g. Zaad / Telesom"
+              />
               <div className="relative">
                 <input
                   type="text"
@@ -569,10 +585,18 @@ const POSSettings = ({ settings, onChange }) => {
               </div>
             </div>
 
+            {/* Sahal */}
             <div className="space-y-1.5">
               <label className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider ml-1">
                 <span className="w-2 h-2 rounded-full bg-blue-500"></span> Sahal Service
               </label>
+              <input
+                type="text"
+                value={settings.sahalLabel || ''}
+                onChange={(e) => onChange('sahalLabel', e.target.value)}
+                className="w-full border border-blue-200 rounded-xl px-4 py-2 bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all font-semibold text-slate-700 text-sm"
+                placeholder="Account name e.g. Sahal / Hormuud"
+              />
               <div className="relative">
                 <input
                   type="text"
@@ -585,10 +609,18 @@ const POSSettings = ({ settings, onChange }) => {
               </div>
             </div>
 
+            {/* E-dahab */}
             <div className="space-y-1.5">
               <label className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider ml-1">
                 <span className="w-2 h-2 rounded-full bg-yellow-500"></span> E-dahab Service
               </label>
+              <input
+                type="text"
+                value={settings.edahabLabel || ''}
+                onChange={(e) => onChange('edahabLabel', e.target.value)}
+                className="w-full border border-yellow-200 rounded-xl px-4 py-2 bg-white focus:ring-2 focus:ring-yellow-500/20 focus:border-yellow-500 outline-none transition-all font-semibold text-slate-700 text-sm"
+                placeholder="Account name e.g. E-dahab / Somtel"
+              />
               <div className="relative">
                 <input
                   type="text"
@@ -601,10 +633,18 @@ const POSSettings = ({ settings, onChange }) => {
               </div>
             </div>
 
+            {/* MyCash */}
             <div className="space-y-1.5">
               <label className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider ml-1">
                 <span className="w-2 h-2 rounded-full bg-indigo-500"></span> MyCash Service
               </label>
+              <input
+                type="text"
+                value={settings.myCashLabel || ''}
+                onChange={(e) => onChange('myCashLabel', e.target.value)}
+                className="w-full border border-indigo-200 rounded-xl px-4 py-2 bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all font-semibold text-slate-700 text-sm"
+                placeholder="Account name e.g. MyCash / Golis"
+              />
               <div className="relative">
                 <input
                   type="text"

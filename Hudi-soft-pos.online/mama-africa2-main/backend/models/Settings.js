@@ -14,6 +14,12 @@ const settingsSchema = new mongoose.Schema({
   sahal: { type: String, default: '' },
   edahab: { type: String, default: '' },
   myCash: { type: String, default: '' },
+
+  // Mobile Payment Account Labels (custom names)
+  zaadLabel: { type: String, default: 'Zaad' },
+  sahalLabel: { type: String, default: 'Sahal' },
+  edahabLabel: { type: String, default: 'E-dahab' },
+  myCashLabel: { type: String, default: 'MyCash' },
   
   // Business Information
   address: { type: String, default: '' },

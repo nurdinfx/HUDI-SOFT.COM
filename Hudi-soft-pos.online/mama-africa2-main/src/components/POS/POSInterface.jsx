@@ -126,10 +126,10 @@ const POSInterface = () => {
 
     // Mobile Payment Accounts
     const paymentInfo = [];
-    if (settings?.zaad) paymentInfo.push(`Zaad: ${settings.zaad}`);
-    if (settings?.sahal) paymentInfo.push(`Sahal: ${settings.sahal}`);
-    if (settings?.edahab) paymentInfo.push(`eDahab: ${settings.edahab}`);
-    if (settings?.myCash) paymentInfo.push(`MyCash: ${settings.myCash}`);
+    if (settings?.zaad) paymentInfo.push(`${settings?.zaadLabel || 'Zaad'}: ${settings.zaad}`);
+    if (settings?.sahal) paymentInfo.push(`${settings?.sahalLabel || 'Sahal'}: ${settings.sahal}`);
+    if (settings?.edahab) paymentInfo.push(`${settings?.edahabLabel || 'eDahab'}: ${settings.edahab}`);
+    if (settings?.myCash) paymentInfo.push(`${settings?.myCashLabel || 'MyCash'}: ${settings.myCash}`);
 
     doc.open();
     doc.write(`
