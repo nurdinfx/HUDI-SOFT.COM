@@ -302,9 +302,10 @@ CREATE TABLE IF NOT EXISTS account_entries (
 -- 18. Department Budgets
 CREATE TABLE IF NOT EXISTS department_budgets (
     id UUID PRIMARY KEY,
-    department TEXT UNIQUE,
+    department TEXT,
     budget_amount NUMERIC DEFAULT 0,
-    period TEXT DEFAULT 'Monthly'
+    period TEXT DEFAULT 'Monthly',
+    tenant_id TEXT
 );
 
 -- 19. Hospital Settings
@@ -322,7 +323,12 @@ CREATE TABLE IF NOT EXISTS hospital_settings (
     zaad TEXT,
     sahal TEXT,
     edahab TEXT,
-    mycash TEXT
+    mycash TEXT,
+    pharmacy_zaad TEXT,
+    pharmacy_sahal TEXT,
+    pharmacy_edahab TEXT,
+    pharmacy_mycash TEXT,
+    tenant_id TEXT
 );
 
 -- 20. Audit Logs

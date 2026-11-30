@@ -84,12 +84,15 @@ async function initTables() {
         `);
         try { await db.query('ALTER TABLE pharmacy_returns ADD COLUMN IF NOT EXISTS tenant_id UUID'); } catch (e) {}
 
-        // Seed initial categories if none exist
-        const countRes = await db.query('SELECT COUNT(*) as count FROM medicine_categories WHERE tenant_id IS NULL');
+        try { await db.query('ALTER TABLE medicine_categories DROP CONSTRAINT IF EXISTS medicine_categories_name_key'); } catch (e) {}
+        try { await db.query('ALTER TABLE medicine_categories ADD CONSTRAINT medicine_categories_name_tenant_unique UNIQUE (name, tenant_id)'); } catch (e) {}
+
+        // Seed initial categories if none exist at all
+        const countRes = await db.query('SELECT COUNT(*) as count FROM medicine_categories');
         if (parseInt(countRes.rows[0].count) === 0) {
             const defaults = ['Tablet', 'Syrup', 'Injection', 'Ointment', 'Capsule'];
             for (const name of defaults) {
-                await db.prepare('INSERT INTO medicine_categories (id, name, tenant_id) VALUES (?, ?, NULL)').run(uuidv4(), name);
+                await db.query('INSERT INTO medicine_categories (id, name, tenant_id) VALUES ($1, $2, NULL) ON CONFLICT DO NOTHING', [uuidv4(), name]);
             }
         }
     } catch (err) {

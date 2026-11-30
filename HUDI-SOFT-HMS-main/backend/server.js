@@ -12,7 +12,8 @@ app.use((req, res, next) => {
         'https://hudi-soft-hms.vercel.app',
         'http://localhost:3000',
         'http://localhost:3001',
-        'https://hudi-soft-hms.onrender.com'
+        'https://hudi-soft-hms.onrender.com',
+        'https://hudi-soft-com-hms-rent-hu35.onrender.com'
     ];
     
     // Add FRONTEND_URL from env if available
@@ -87,47 +88,47 @@ app.use('/api/revenue-analytics', require('./routes/revenue_analytics'));
 app.use('/api/procedures', require('./routes/procedures'));
 app.use('/api/vitals', require('./routes/vitals'));
 
-// Health check
+// Root & Health check
+app.get('/', (req, res) => {
+    res.json({ status: 'ok', service: 'HUDI-SOFT HMS API', health: '/api/health' });
+});
+
 app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString(), uptime: process.uptime(), version: '1.2.0', features: ['pharmacy-transfer', 'daily-sales-closure', 'end-of-day-ledger', 'multi-tenant-license'] });
 });
 
-// Wait for DB to be ready, then start listening
+// Start listening immediately so Render/cloud hosts detect the open port right away,
+// then run database migrations in the background.
 const dbModule = require('./database');
-dbModule.promise.then(async () => {
-    console.log('📦 Running Database Migrations...');
-    const migrations = [
-        ['Core Schema', require('./init_schema')],
-        ['Core Tables', require('./migrate_tables')],
-        ['License', require('./migrate_license')],
-        ['Revenue Analytics', require('./migrate_revenue_analytics')],
-        ['Multi Test', require('./migrate_multi_test')],
-        ['Purchase Hub', require('./migrate_purchase_hub')],
-        ['Push Subscriptions', require('./migrate_push_subscriptions')],
-        ['Procedures', require('./migrate_procedures')],
-        ['Pharmacy Accounts', require('./migrate_pharmacy_accounts')],
-        ['Vitals', require('./migrate_vitals')],
-        ['Pharmacy Transfer', require('./migrate_pharmacy_transfer')],
-        ['Multi-Tenant Isolation', require('./migrate_tenants')]
-    ];
-    for (const [name, fn] of migrations) {
-        try {
-            await fn();
-        } catch (err) {
-            console.warn(`⚠️ [Migration] ${name} warning:`, err.message);
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`\n🏥 Hospital Management API ready at http://0.0.0.0:${PORT}`);
+    console.log(`   Health: http://0.0.0.0:${PORT}/api/health`);
+
+    dbModule.promise.then(async () => {
+        console.log('📦 Running Database Migrations...');
+        const migrations = [
+            ['Core Schema', require('./init_schema')],
+            ['Core Tables', require('./migrate_tables')],
+            ['License', require('./migrate_license')],
+            ['Revenue Analytics', require('./migrate_revenue_analytics')],
+            ['Multi Test', require('./migrate_multi_test')],
+            ['Purchase Hub', require('./migrate_purchase_hub')],
+            ['Push Subscriptions', require('./migrate_push_subscriptions')],
+            ['Procedures', require('./migrate_procedures')],
+            ['Pharmacy Accounts', require('./migrate_pharmacy_accounts')],
+            ['Vitals', require('./migrate_vitals')],
+            ['Pharmacy Transfer', require('./migrate_pharmacy_transfer')],
+            ['Multi-Tenant Isolation', require('./migrate_tenants')]
+        ];
+        for (const [name, fn] of migrations) {
+            try {
+                await fn();
+            } catch (err) {
+                console.warn(`⚠️ [Migration] ${name} warning:`, err.message);
+            }
         }
-    }
-
-
-    app.listen(PORT, () => {
-        console.log(`\n🏥 Hospital Management API ready at http://localhost:${PORT}`);
-        console.log(`   Health: http://localhost:${PORT}/api/health`);
-    });
-}).catch(err => {
-    console.error('❌ Failed to connect to database:', err);
-    // Still listen so we can return errors/health status
-    app.listen(PORT, () => {
-        console.log(`\n⚠️ API running in ERROR mode (No DB) at http://localhost:${PORT}`);
+    }).catch(err => {
+        console.error('❌ Failed to connect to database:', err);
     });
 });
 

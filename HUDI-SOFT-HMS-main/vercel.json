@@ -7,7 +7,7 @@
         },
         {
             "source": "/api/:path*",
-            "destination": "https://hudi-soft-com-hms-rent.onrender.com/api/:path*"
+            "destination": "https://hudi-soft-com-hms-rent-hu35.onrender.com/api/:path*"
         }
     ]
 }
