@@ -4,19 +4,32 @@ const { nextPatientNumber } = require('../utils/autoNumber');
 /** GET /api/patients */
 const getPatients = async (req, res) => {
   try {
-    const { search = '', page = 1, limit = 20 } = req.query;
+    const { search = '', page = 1, limit = 20, dateFrom, dateTo } = req.query;
     const offset = (Number(page) - 1) * Number(limit);
     const cid = req.user.clinic_id;
 
-    let baseQuery, params;
+    const conditions = ['p.clinic_id = $1', 'p.is_active = true'];
+    const params = [cid];
+    let idx = 2;
+
     if (search) {
-      baseQuery = `WHERE p.clinic_id = $1 AND p.is_active = true
-        AND (p.full_name ILIKE $2 OR p.patient_number ILIKE $2 OR p.phone ILIKE $2 OR p.national_id ILIKE $2)`;
-      params = [cid, `%${search}%`];
-    } else {
-      baseQuery = `WHERE p.clinic_id = $1 AND p.is_active = true`;
-      params = [cid];
+      conditions.push(`(p.full_name ILIKE $${idx} OR p.patient_number ILIKE $${idx} OR p.phone ILIKE $${idx} OR p.national_id ILIKE $${idx})`);
+      params.push(`%${search}%`);
+      idx++;
     }
+    if (dateFrom) {
+      conditions.push(`p.created_at >= $${idx++}`);
+      params.push(new Date(dateFrom).toISOString());
+    }
+    if (dateTo) {
+      // include the full end day
+      const end = new Date(dateTo);
+      end.setHours(23, 59, 59, 999);
+      conditions.push(`p.created_at <= $${idx++}`);
+      params.push(end.toISOString());
+    }
+
+    const baseQuery = `WHERE ${conditions.join(' AND ')}`;
 
     const countRes = await query(`SELECT COUNT(*) AS total FROM patients p ${baseQuery}`, params);
     const total = parseInt(countRes.rows[0].total);

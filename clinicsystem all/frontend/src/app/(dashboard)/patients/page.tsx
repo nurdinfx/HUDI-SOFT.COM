@@ -3,10 +3,23 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Search, Filter, Download, UserCircle, Phone, Calendar, Droplets, Trash2, Edit, Eye } from 'lucide-react'
+import { Plus, Search, Filter, Download, UserCircle, Phone, Calendar, Droplets, Trash2, Edit, Eye, X } from 'lucide-react'
 import api from '@/lib/api'
 import { Patient } from '@/types'
 import { formatDate, getAgeFromDOB, getInitials, getStatusColor } from '@/lib/utils'
+
+// ── Date helper: returns YYYY-MM-DD string ──────────────────────────────────
+function toDateStr(d: Date) {
+  return d.toISOString().split('T')[0]
+}
+
+const DATE_PRESETS = [
+  { label: 'Today', labelSo: 'Maanta', getDates: () => { const t = toDateStr(new Date()); return { from: t, to: t } } },
+  { label: 'Yesterday', labelSo: 'Shalay', getDates: () => { const d = new Date(); d.setDate(d.getDate()-1); const s = toDateStr(d); return { from: s, to: s } } },
+  { label: 'This Week', labelSo: 'Usbuucan', getDates: () => { const now = new Date(); const mon = new Date(now); mon.setDate(now.getDate() - now.getDay() + 1); return { from: toDateStr(mon), to: toDateStr(now) } } },
+  { label: 'This Month', labelSo: 'Bishaan', getDates: () => { const now = new Date(); return { from: `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-01`, to: toDateStr(now) } } },
+  { label: 'Last Month', labelSo: 'Bishii hore', getDates: () => { const now = new Date(); const first = new Date(now.getFullYear(), now.getMonth()-1, 1); const last = new Date(now.getFullYear(), now.getMonth(), 0); return { from: toDateStr(first), to: toDateStr(last) } } },
+]
 
 export default function PatientsPage() {
   const router = useRouter()
@@ -14,6 +27,9 @@ export default function PatientsPage() {
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [activePreset, setActivePreset] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [editPatient, setEditPatient] = useState<Patient | null>(null)
@@ -22,13 +38,33 @@ export default function PatientsPage() {
   const load = async () => {
     setLoading(true)
     try {
-      const { data } = await api.get('/patients', { params: { search, page, limit: 15 } })
+      const params: any = { search, page, limit: 15 }
+      if (dateFrom) params.dateFrom = dateFrom
+      if (dateTo) params.dateTo = dateTo
+      const { data } = await api.get('/patients', { params })
       setPatients(data.patients)
       setTotal(data.total)
     } catch {} finally { setLoading(false) }
   }
 
-  useEffect(() => { load() }, [search, page])
+  useEffect(() => { load() }, [search, page, dateFrom, dateTo])
+
+  const applyPreset = (preset: typeof DATE_PRESETS[0]) => {
+    const { from, to } = preset.getDates()
+    setDateFrom(from)
+    setDateTo(to)
+    setActivePreset(preset.label)
+    setPage(1)
+  }
+
+  const clearDateFilter = () => {
+    setDateFrom('')
+    setDateTo('')
+    setActivePreset(null)
+    setPage(1)
+  }
+
+  const isDateFiltered = dateFrom || dateTo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -73,8 +109,9 @@ export default function PatientsPage() {
         </div>
       </div>
 
-      {/* Search */}
-      <div className="glass-card p-4">
+      {/* Search & Date Filter */}
+      <div className="glass-card p-4 space-y-3">
+        {/* Search bar */}
         <div className="relative max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
@@ -85,6 +122,63 @@ export default function PatientsPage() {
             className="dcs-input pl-10"
           />
         </div>
+
+        {/* Date filter row */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
+            <Calendar className="w-3.5 h-3.5" /> Taariikhda:
+          </span>
+
+          {/* Quick presets */}
+          {DATE_PRESETS.map(p => (
+            <button
+              key={p.label}
+              onClick={() => { activePreset === p.label ? clearDateFilter() : applyPreset(p) }}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                activePreset === p.label
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+              }`}
+            >
+              {p.labelSo}
+            </button>
+          ))}
+
+          {/* Custom range */}
+          <div className="flex items-center gap-1.5 ml-1">
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={e => { setDateFrom(e.target.value); setActivePreset(null); setPage(1) }}
+              className="dcs-input py-1 px-2 text-xs w-36"
+              placeholder="Bilowga"
+            />
+            <span className="text-slate-400 text-xs">→</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={e => { setDateTo(e.target.value); setActivePreset(null); setPage(1) }}
+              className="dcs-input py-1 px-2 text-xs w-36"
+              placeholder="Dhamaadka"
+            />
+            {isDateFiltered && (
+              <button onClick={clearDateFilter} className="p-1.5 rounded-lg bg-rose-100 dark:bg-rose-900/30 text-rose-500 hover:bg-rose-200 dark:hover:bg-rose-900/60 transition-colors" title="Nadiifi filter-ka">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Active filter badge */}
+        {isDateFiltered && (
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold border border-primary/20">
+              <Calendar className="w-3 h-3" />
+              {dateFrom && dateTo ? `${dateFrom} → ${dateTo}` : dateFrom ? `From ${dateFrom}` : `To ${dateTo}`}
+              <span className="ml-0.5 text-slate-500 font-normal">· {total} bukaano</span>
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Table */}

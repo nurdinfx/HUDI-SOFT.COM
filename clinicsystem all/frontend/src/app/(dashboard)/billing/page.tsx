@@ -2,10 +2,23 @@
 
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Receipt, DollarSign, TrendingUp, Search, Download, CreditCard, AlertCircle, CheckCircle, Clock } from 'lucide-react'
+import { Plus, Receipt, DollarSign, TrendingUp, Search, Download, CreditCard, AlertCircle, CheckCircle, Clock, Calendar, X } from 'lucide-react'
 import api from '@/lib/api'
 import { Invoice, Patient } from '@/types'
 import { formatDate, formatCurrency, getStatusColor } from '@/lib/utils'
+
+// ── Date helper ──────────────────────────────────────────────────────────────
+function toDateStr(d: Date) {
+  return d.toISOString().split('T')[0]
+}
+
+const DATE_PRESETS = [
+  { label: 'Today', labelSo: 'Maanta', getDates: () => { const t = toDateStr(new Date()); return { from: t, to: t } } },
+  { label: 'Yesterday', labelSo: 'Shalay', getDates: () => { const d = new Date(); d.setDate(d.getDate()-1); const s = toDateStr(d); return { from: s, to: s } } },
+  { label: 'This Week', labelSo: 'Usbuucan', getDates: () => { const now = new Date(); const mon = new Date(now); mon.setDate(now.getDate() - now.getDay() + 1); return { from: toDateStr(mon), to: toDateStr(now) } } },
+  { label: 'This Month', labelSo: 'Bishaan', getDates: () => { const now = new Date(); return { from: `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-01`, to: toDateStr(now) } } },
+  { label: 'Last Month', labelSo: 'Bishii hore', getDates: () => { const now = new Date(); const first = new Date(now.getFullYear(), now.getMonth()-1, 1); const last = new Date(now.getFullYear(), now.getMonth(), 0); return { from: toDateStr(first), to: toDateStr(last) } } },
+]
 
 export default function BillingPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([])
@@ -13,6 +26,9 @@ export default function BillingPage() {
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [statusFilter, setStatusFilter] = useState('')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [activePreset, setActivePreset] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [patients, setPatients] = useState<Patient[]>([])
   const [showForm, setShowForm] = useState(false)
@@ -38,6 +54,8 @@ export default function BillingPage() {
     try {
       const params: any = { page, limit: 15 }
       if (statusFilter) params.paymentStatus = statusFilter
+      if (dateFrom) params.dateFrom = dateFrom
+      if (dateTo) params.dateTo = dateTo
       const [invRes, statsRes] = await Promise.all([
         api.get('/invoices', { params }),
         api.get('/invoices/stats'),
@@ -48,10 +66,27 @@ export default function BillingPage() {
     } catch {} finally { setLoading(false) }
   }
 
-  useEffect(() => { load() }, [page, statusFilter])
+  useEffect(() => { load() }, [page, statusFilter, dateFrom, dateTo])
   useEffect(() => {
     api.get('/patients', { params: { limit: 100 } }).then(r => setPatients(r.data.patients || [])).catch(() => {})
   }, [])
+
+  const applyPreset = (preset: typeof DATE_PRESETS[0]) => {
+    const { from, to } = preset.getDates()
+    setDateFrom(from)
+    setDateTo(to)
+    setActivePreset(preset.label)
+    setPage(1)
+  }
+
+  const clearDateFilter = () => {
+    setDateFrom('')
+    setDateTo('')
+    setActivePreset(null)
+    setPage(1)
+  }
+
+  const isDateFiltered = dateFrom || dateTo
 
   const addItem = () => setForm(f => ({ ...f, items: [...f.items, { description: '', quantity: 1, unitPrice: 0 }] }))
   const removeItem = (i: number) => setForm(f => ({ ...f, items: f.items.filter((_, idx) => idx !== i) }))
@@ -176,29 +211,87 @@ export default function BillingPage() {
       )}
 
       {/* Filters */}
-      <div className="glass-card p-4 flex gap-2 flex-wrap items-center justify-between">
-        <div className="flex gap-2 flex-wrap">
-          {[
-            { id: '', label: 'All Invoices' },
-            { id: 'Unpaid', label: '🔴 Dayn Buuxda (Unpaid / Loans)' },
-            { id: 'Partial', label: '🟡 Dayn Qayb ah (Partial)' },
-            { id: 'Paid', label: '🟢 Bixiyey (Paid)' },
-            { id: 'Refunded', label: 'Refunded' },
-            { id: 'Waived', label: 'Waived' }
-          ].map(s => (
+      <div className="glass-card p-4 space-y-3">
+        {/* Status buttons */}
+        <div className="flex gap-2 flex-wrap items-center justify-between">
+          <div className="flex gap-2 flex-wrap">
+            {[
+              { id: '', label: 'All Invoices' },
+              { id: 'Unpaid', label: '🔴 Dayn Buuxda (Unpaid / Loans)' },
+              { id: 'Partial', label: '🟡 Dayn Qayb ah (Partial)' },
+              { id: 'Paid', label: '🟢 Bixiyey (Paid)' },
+              { id: 'Refunded', label: 'Refunded' },
+              { id: 'Waived', label: 'Waived' }
+            ].map(s => (
+              <button
+                key={s.id || 'all'}
+                onClick={() => { setStatusFilter(s.id); setPage(1) }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                  statusFilter === s.id
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Date filter row */}
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 dark:border-slate-700/50 pt-3">
+          <span className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
+            <Calendar className="w-3.5 h-3.5" /> Taariikhda:
+          </span>
+
+          {/* Quick presets */}
+          {DATE_PRESETS.map(p => (
             <button
-              key={s.id || 'all'}
-              onClick={() => { setStatusFilter(s.id); setPage(1) }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                statusFilter === s.id
+              key={p.label}
+              onClick={() => { activePreset === p.label ? clearDateFilter() : applyPreset(p) }}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                activePreset === p.label
                   ? 'bg-primary text-white shadow-sm'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
-              {s.label}
+              {p.labelSo}
             </button>
           ))}
+
+          {/* Custom range */}
+          <div className="flex items-center gap-1.5 ml-1">
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={e => { setDateFrom(e.target.value); setActivePreset(null); setPage(1) }}
+              className="dcs-input py-1 px-2 text-xs w-36"
+            />
+            <span className="text-slate-400 text-xs">→</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={e => { setDateTo(e.target.value); setActivePreset(null); setPage(1) }}
+              className="dcs-input py-1 px-2 text-xs w-36"
+            />
+            {isDateFiltered && (
+              <button onClick={clearDateFilter} className="p-1.5 rounded-lg bg-rose-100 dark:bg-rose-900/30 text-rose-500 hover:bg-rose-200 dark:hover:bg-rose-900/60 transition-colors" title="Nadiifi filter-ka">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Active filter badge */}
+        {isDateFiltered && (
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold border border-primary/20">
+              <Calendar className="w-3 h-3" />
+              {dateFrom && dateTo ? `${dateFrom} → ${dateTo}` : dateFrom ? `From ${dateFrom}` : `To ${dateTo}`}
+              <span className="ml-0.5 text-slate-500 font-normal">· {total} invoice</span>
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Table */}

@@ -4,13 +4,23 @@ const { nextInvoiceNumber } = require('../utils/autoNumber');
 /** GET /api/invoices */
 const getInvoices = async (req, res) => {
   try {
-    const { patientId, paymentStatus, page = 1, limit = 20 } = req.query;
+    const { patientId, paymentStatus, page = 1, limit = 20, dateFrom, dateTo } = req.query;
     const cid = req.user.clinic_id;
     const conditions = ['i.clinic_id = $1'];
     const params = [cid];
     let idx = 2;
     if (patientId) { conditions.push(`i.patient_id = $${idx++}`); params.push(patientId); }
     if (paymentStatus) { conditions.push(`i.payment_status = $${idx++}`); params.push(paymentStatus); }
+    if (dateFrom) {
+      conditions.push(`i.created_at >= $${idx++}`);
+      params.push(new Date(dateFrom).toISOString());
+    }
+    if (dateTo) {
+      const end = new Date(dateTo);
+      end.setHours(23, 59, 59, 999);
+      conditions.push(`i.created_at <= $${idx++}`);
+      params.push(end.toISOString());
+    }
     const where = `WHERE ${conditions.join(' AND ')}`;
 
     const countRes = await query(`SELECT COUNT(*) AS total FROM invoices i ${where}`, params);
