@@ -1,5 +1,6 @@
 const DEFAULT_ORIGINS = [
   'https://dental.hudisoft.online',
+  'https://hudi.dantel.hudisoft.online',
   'https://hudisoftdatel.vercel.app',
   'https://datel-clinic.vercel.app',
   'https://www.datel-clinic.com',
@@ -31,8 +32,8 @@ function buildAllowedSet() {
 }
 
 const ALLOWED_SET = buildAllowedSet();
-const VERCEL_PATTERN = /^https:\/\/[a-zA-Z0-9-]+\.vercel\.app$/;
-const HUDISOFT_PATTERN = /^https:\/\/[a-zA-Z0-9-]+\.hudisoft\.online$/;
+const VERCEL_PATTERN = /^https:\/\/[a-zA-Z0-9.-]+\.vercel\.app$/;
+const HUDISOFT_PATTERN = /^https:\/\/[a-zA-Z0-9.-]+\.hudisoft\.online$/;
 
 function isAllowed(origin) {
   if (!origin) return true;
