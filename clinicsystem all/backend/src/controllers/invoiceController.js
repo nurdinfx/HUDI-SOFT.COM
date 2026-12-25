@@ -4,13 +4,18 @@ const { nextInvoiceNumber } = require('../utils/autoNumber');
 /** GET /api/invoices */
 const getInvoices = async (req, res) => {
   try {
-    const { patientId, paymentStatus, page = 1, limit = 20, dateFrom, dateTo } = req.query;
+    const { patientId, paymentStatus, search = '', page = 1, limit = 20, dateFrom, dateTo } = req.query;
     const cid = req.user.clinic_id;
     const conditions = ['i.clinic_id = $1'];
     const params = [cid];
     let idx = 2;
     if (patientId) { conditions.push(`i.patient_id = $${idx++}`); params.push(patientId); }
     if (paymentStatus) { conditions.push(`i.payment_status = $${idx++}`); params.push(paymentStatus); }
+    if (typeof search === 'string' && search.trim()) {
+      conditions.push(`(p.full_name ILIKE $${idx} OR p.patient_number ILIKE $${idx} OR COALESCE(p.phone, '') ILIKE $${idx} OR i.invoice_number ILIKE $${idx})`);
+      params.push(`%${search.trim()}%`);
+      idx++;
+    }
     if (dateFrom) {
       conditions.push(`i.created_at >= $${idx++}`);
       params.push(new Date(dateFrom).toISOString());
@@ -23,7 +28,10 @@ const getInvoices = async (req, res) => {
     }
     const where = `WHERE ${conditions.join(' AND ')}`;
 
-    const countRes = await query(`SELECT COUNT(*) AS total FROM invoices i ${where}`, params);
+    const countRes = await query(
+      `SELECT COUNT(*) AS total FROM invoices i JOIN patients p ON p.id = i.patient_id ${where}`,
+      params
+    );
     const total = parseInt(countRes.rows[0].total);
     const offset = (Number(page) - 1) * Number(limit);
 
@@ -88,15 +96,16 @@ const getInvoice = async (req, res) => {
 
 /** POST /api/invoices */
 const createInvoice = async (req, res) => {
+  const { patientId, appointmentId, consultationId, items = [], discountPercent = 0,
+          taxPercent = 0, paymentMethod = 'Cash', notes, dueDate } = req.body;
+
+  if (!patientId || !items.length)
+    return res.status(400).json({ message: 'Patient and items are required' });
+
   const client = await getClient();
   try {
     await client.query('BEGIN');
     const cid = req.user.clinic_id;
-    const { patientId, appointmentId, consultationId, items = [], discountPercent = 0,
-            taxPercent = 0, paymentMethod = 'Cash', notes, dueDate } = req.body;
-
-    if (!patientId || !items.length)
-      return res.status(400).json({ message: 'Patient and items are required' });
 
     // Validate paymentMethod against check constraint
     const validMethods = ['Cash','EVC Plus','Zaad','Sahal','Card','Insurance','Other'];
@@ -109,7 +118,7 @@ const createInvoice = async (req, res) => {
 
     const safeDueDate = (dueDate && typeof dueDate === 'string' && dueDate.trim()) ? dueDate.trim() : null;
 
-    const invoiceNumber = await nextInvoiceNumber(cid);
+    const invoiceNumber = await nextInvoiceNumber(cid, client);
     const subtotal = items.reduce((s, i) => s + (Number(i.unitPrice || 0) * (Number(i.quantity) || 1)), 0);
     const discountAmount = (subtotal * Number(discountPercent || 0)) / 100;
     const afterDiscount = subtotal - discountAmount;
@@ -134,10 +143,12 @@ const createInvoice = async (req, res) => {
     );
 
     for (const item of items) {
+      const qty = Number(item.quantity) || 1;
+      const unitPrice = Number(item.unitPrice || 0);
       await client.query(
         `INSERT INTO invoice_items (id, invoice_id, description, quantity, unit_price, total_price)
          VALUES (gen_random_uuid(),$1,$2,$3,$4,$5)`,
-        [rows[0].id, item.description, item.quantity||1, item.unitPrice, item.unitPrice*(item.quantity||1)]
+        [rows[0].id, item.description, qty, unitPrice, unitPrice * qty]
       );
     }
 

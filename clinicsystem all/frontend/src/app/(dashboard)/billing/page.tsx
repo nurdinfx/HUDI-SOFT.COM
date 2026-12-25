@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Receipt, DollarSign, TrendingUp, Search, Download, CreditCard, AlertCircle, CheckCircle, Clock, Calendar, X } from 'lucide-react'
+import { Plus, Receipt, DollarSign, TrendingUp, Search, Download, CreditCard, AlertCircle, CheckCircle, Clock, Calendar, X, ChevronDown, User } from 'lucide-react'
 import api from '@/lib/api'
 import { Invoice, Patient } from '@/types'
 import { formatDate, formatCurrency, getStatusColor } from '@/lib/utils'
+import { useDebounce } from '@/hooks/useDebounce'
 
 // ── Date helper ──────────────────────────────────────────────────────────────
 function toDateStr(d: Date) {
@@ -26,11 +27,20 @@ export default function BillingPage() {
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [statusFilter, setStatusFilter] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const debouncedSearch = useDebounce(searchQuery, 350)
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [activePreset, setActivePreset] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [patients, setPatients] = useState<Patient[]>([])
+  const [patientSearch, setPatientSearch] = useState('')
+  const debouncedPatientSearch = useDebounce(patientSearch, 250)
+  const [patientLoading, setPatientLoading] = useState(false)
+  const [patientDropdownOpen, setPatientDropdownOpen] = useState(false)
+  const [selectedPatient, setSelectedPatient] = useState<Pick<Patient, 'id' | 'fullName' | 'patientNumber' | 'phone'> | null>(null)
+  const [patientError, setPatientError] = useState('')
+  const patientPickerRef = useRef<HTMLDivElement>(null)
   const [showForm, setShowForm] = useState(false)
   const [showPay, setShowPay] = useState<Invoice | null>(null)
   const [payAmount, setPayAmount] = useState('')
@@ -49,11 +59,33 @@ export default function BillingPage() {
     items: [{ description: '', quantity: 1, unitPrice: 0 }],
   })
 
+  const openInvoiceModal = (
+    paymentType: 'full' | 'partial' | 'credit',
+    presetPatient?: Pick<Patient, 'id' | 'fullName' | 'patientNumber' | 'phone'> | null
+  ) => {
+    setForm({
+      patientId: presetPatient?.id || '',
+      paymentMethod: 'Cash',
+      paymentType,
+      paidAmountInput: '',
+      dueDate: '',
+      discountPercent: 0,
+      notes: '',
+      items: [{ description: '', quantity: 1, unitPrice: 0 }],
+    })
+    setSelectedPatient(presetPatient || null)
+    setPatientSearch('')
+    setPatientDropdownOpen(false)
+    setPatientError('')
+    setShowForm(true)
+  }
+
   const load = async () => {
     setLoading(true)
     try {
       const params: any = { page, limit: 15 }
       if (statusFilter) params.paymentStatus = statusFilter
+      if (debouncedSearch.trim()) params.search = debouncedSearch.trim()
       if (dateFrom) params.dateFrom = dateFrom
       if (dateTo) params.dateTo = dateTo
       const [invRes, statsRes] = await Promise.all([
@@ -66,9 +98,40 @@ export default function BillingPage() {
     } catch {} finally { setLoading(false) }
   }
 
-  useEffect(() => { load() }, [page, statusFilter, dateFrom, dateTo])
+  useEffect(() => { load() }, [page, statusFilter, debouncedSearch, dateFrom, dateTo])
+
+  // Live server-side patient search inside New Invoice modal (supports >100 patients)
   useEffect(() => {
-    api.get('/patients', { params: { limit: 100 } }).then(r => setPatients(r.data.patients || [])).catch(() => {})
+    if (!showForm) return
+    let active = true
+    setPatientLoading(true)
+    api.get('/patients', {
+      params: {
+        limit: 30,
+        ...(debouncedPatientSearch.trim() ? { search: debouncedPatientSearch.trim() } : {}),
+      },
+    })
+      .then(r => {
+        if (active) setPatients(r.data.patients || [])
+      })
+      .catch(() => {
+        if (active) setPatients([])
+      })
+      .finally(() => {
+        if (active) setPatientLoading(false)
+      })
+    return () => { active = false }
+  }, [showForm, debouncedPatientSearch])
+
+  // Close patient dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (patientPickerRef.current && !patientPickerRef.current.contains(e.target as Node)) {
+        setPatientDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
   const applyPreset = (preset: typeof DATE_PRESETS[0]) => {
@@ -112,7 +175,12 @@ export default function BillingPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.patientId) return alert('Fadlan dooro bukaanka (Please select a patient)')
+    if (!form.patientId) {
+      setPatientError('Fadlan dooro bukaanka (Please select a patient)')
+      setPatientDropdownOpen(true)
+      return
+    }
+    setPatientError('')
     const validItems = form.items.filter(i => i.description.trim())
     if (!validItems.length) return alert('Fadlan ku dar ugu yaraan hal adeeg (Please add at least one item)')
 
@@ -132,6 +200,10 @@ export default function BillingPage() {
         paidAmount: calculatedPaidAmount,
       })
       setShowForm(false)
+      setSelectedPatient(null)
+      setPatientSearch('')
+      setPatientDropdownOpen(false)
+      setPatientError('')
       setForm({
         patientId: '',
         paymentMethod: 'Cash',
@@ -171,16 +243,10 @@ export default function BillingPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <button onClick={() => {
-            setForm(f => ({ ...f, paymentType: 'credit' }))
-            setShowForm(true)
-          }} className="px-4 py-2 bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30 rounded-xl hover:bg-amber-500/20 font-bold text-sm transition-all flex items-center gap-1.5">
+          <button onClick={() => openInvoiceModal('credit')} className="px-4 py-2 bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30 rounded-xl hover:bg-amber-500/20 font-bold text-sm transition-all flex items-center gap-1.5">
             <AlertCircle className="w-4 h-4 text-amber-600" /> + Diiwaangeli Dayn (Loan)
           </button>
-          <button onClick={() => {
-            setForm(f => ({ ...f, paymentType: 'full' }))
-            setShowForm(true)
-          }} className="btn-primary">
+          <button onClick={() => openInvoiceModal('full')} className="btn-primary">
             <Plus className="w-4 h-4" /> New Invoice
           </button>
         </div>
@@ -212,6 +278,28 @@ export default function BillingPage() {
 
       {/* Filters */}
       <div className="glass-card p-4 space-y-3">
+        {/* Search bar */}
+        <div className="relative max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Raadi bukaan (magac, P-0001, taleefan) ama Invoice #…"
+            value={searchQuery}
+            onChange={e => { setSearchQuery(e.target.value); setPage(1) }}
+            className="dcs-input pl-10 pr-9"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => { setSearchQuery(''); setPage(1) }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+              title="Nadiifi raadinta"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
         {/* Status buttons */}
         <div className="flex gap-2 flex-wrap items-center justify-between">
           <div className="flex gap-2 flex-wrap">
@@ -282,14 +370,31 @@ export default function BillingPage() {
           </div>
         </div>
 
-        {/* Active filter badge */}
-        {isDateFiltered && (
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold border border-primary/20">
-              <Calendar className="w-3 h-3" />
-              {dateFrom && dateTo ? `${dateFrom} → ${dateTo}` : dateFrom ? `From ${dateFrom}` : `To ${dateTo}`}
-              <span className="ml-0.5 text-slate-500 font-normal">· {total} invoice</span>
-            </span>
+        {/* Active filter badges */}
+        {(isDateFiltered || debouncedSearch.trim()) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {debouncedSearch.trim() && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold border border-primary/20">
+                <Search className="w-3 h-3" />
+                &ldquo;{debouncedSearch.trim()}&rdquo;
+                <span className="ml-0.5 text-slate-500 font-normal">· {total} invoice</span>
+                <button
+                  type="button"
+                  onClick={() => { setSearchQuery(''); setPage(1) }}
+                  className="ml-0.5 hover:text-rose-500 transition-colors"
+                  title="Nadiifi raadinta"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {isDateFiltered && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold border border-primary/20">
+                <Calendar className="w-3 h-3" />
+                {dateFrom && dateTo ? `${dateFrom} → ${dateTo}` : dateFrom ? `From ${dateFrom}` : `To ${dateTo}`}
+                <span className="ml-0.5 text-slate-500 font-normal">· {total} invoice</span>
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -341,18 +446,33 @@ export default function BillingPage() {
                     <td className="px-4 py-3.5"><span className={getStatusColor(inv.paymentStatus)}>{inv.paymentStatus}</span></td>
                     <td className="px-4 py-3.5 text-xs text-slate-500">{formatDate(inv.invoiceDate || (inv as any).createdAt)}</td>
                     <td className="px-4 py-3.5">
-                      {hasDebt && inv.paymentStatus !== 'Waived' ? (
+                      <div className="flex items-center gap-2">
+                        {hasDebt && inv.paymentStatus !== 'Waived' ? (
+                          <button
+                            onClick={() => { setShowPay(inv); setPayAmount(String(inv.balanceDue)) }}
+                            className="text-xs px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors font-bold shadow-sm flex items-center gap-1 whitespace-nowrap"
+                          >
+                            <CreditCard className="w-3.5 h-3.5" /> Bixi Daynta
+                          </button>
+                        ) : (
+                          <span className="text-xs text-emerald-600 font-semibold flex items-center gap-1 whitespace-nowrap">
+                            <CheckCircle className="w-3.5 h-3.5" /> Waa bixiyey
+                          </span>
+                        )}
                         <button
-                          onClick={() => { setShowPay(inv); setPayAmount(String(inv.balanceDue)) }}
-                          className="text-xs px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors font-bold shadow-sm flex items-center gap-1"
+                          type="button"
+                          onClick={() => openInvoiceModal('full', {
+                            id: inv.patientId,
+                            fullName: inv.patientName || '',
+                            patientNumber: inv.patientNumber || '',
+                            phone: (inv as any).patientPhone,
+                          })}
+                          className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-primary/10 hover:text-primary transition-colors"
+                          title="U jar qaansheeg cusub bukaankan (New Invoice)"
                         >
-                          <CreditCard className="w-3.5 h-3.5" /> Bixi Daynta
+                          <Plus className="w-3.5 h-3.5" />
                         </button>
-                      ) : (
-                        <span className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
-                          <CheckCircle className="w-3.5 h-3.5" /> Waa bixiyey
-                        </span>
-                      )}
+                      </div>
                     </td>
                   </motion.tr>
                 )
@@ -486,12 +606,105 @@ export default function BillingPage() {
               <form onSubmit={handleSubmit} className="space-y-5">
                 {/* Patient & Payment Method */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
+                  <div className="space-y-1 relative" ref={patientPickerRef}>
                     <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Bukaanka (Patient) *</label>
-                    <select required value={form.patientId} onChange={e => setForm({...form, patientId: e.target.value})} className="dcs-input">
-                      <option value="">Dooro bukaanka…</option>
-                      {patients.map(p => <option key={p.id} value={p.id}>{p.fullName} ({p.patientNumber})</option>)}
-                    </select>
+                    {selectedPatient && !patientDropdownOpen ? (
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 bg-primary/5 dark:bg-primary/10 border border-primary/30 rounded-xl">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="w-7 h-7 rounded-full gradient-primary flex items-center justify-center text-white shrink-0">
+                            <User className="w-3.5 h-3.5" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{selectedPatient.fullName}</p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              {selectedPatient.patientNumber}{selectedPatient.phone ? ` · ${selectedPatient.phone}` : ''}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPatientSearch('')
+                            setPatientDropdownOpen(true)
+                          }}
+                          className="text-xs px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-primary transition-colors shrink-0 font-semibold"
+                        >
+                          Beddel
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="relative">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={patientSearch}
+                          onFocus={() => setPatientDropdownOpen(true)}
+                          onChange={e => {
+                            setPatientSearch(e.target.value)
+                            setPatientDropdownOpen(true)
+                          }}
+                          placeholder="Raadi bukaanka (magac, P-0001, taleefan)…"
+                          className={`dcs-input pl-9 pr-8 ${patientError ? 'border-rose-500 focus:ring-rose-500/40' : ''}`}
+                        />
+                        {patientSearch ? (
+                          <button
+                            type="button"
+                            onClick={() => setPatientSearch('')}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        ) : (
+                          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        )}
+
+                        {patientDropdownOpen && (
+                          <div className="absolute left-0 right-0 mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto">
+                            {patientLoading ? (
+                              <div className="px-4 py-3 text-xs text-slate-400 text-center">Raadinaya bukaanada…</div>
+                            ) : patients.length === 0 ? (
+                              <div className="px-4 py-3 text-xs text-slate-400 text-center">Bukaan lama helin</div>
+                            ) : (
+                              patients.map(p => {
+                                const isSelected = p.id === form.patientId
+                                return (
+                                  <button
+                                    key={p.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setForm(f => ({ ...f, patientId: p.id }))
+                                      setSelectedPatient({
+                                        id: p.id,
+                                        fullName: p.fullName,
+                                        patientNumber: p.patientNumber,
+                                        phone: p.phone,
+                                      })
+                                      setPatientError('')
+                                      setPatientSearch('')
+                                      setPatientDropdownOpen(false)
+                                    }}
+                                    className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors border-b last:border-b-0 border-slate-100 dark:border-slate-800 ${
+                                      isSelected ? 'bg-primary/10' : ''
+                                    }`}
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{p.fullName}</p>
+                                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                        {p.patientNumber}{p.phone ? ` · ${p.phone}` : ''}
+                                      </p>
+                                    </div>
+                                    {isSelected && <CheckCircle className="w-4 h-4 text-primary shrink-0" />}
+                                  </button>
+                                )
+                              })
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {patientError && (
+                      <p className="text-xs text-rose-500 font-medium">{patientError}</p>
+                    )}
                   </div>
 
                   <div className="space-y-1">
